@@ -38,6 +38,10 @@ struct ListArgs {
 
     #[arg(long = "type", value_enum, default_value_t = EntryType::All)]
     entry_type: EntryType,
+
+    /// Sorts the output
+    #[arg(short, long)]
+    sort: bool,
 }
 
 fn main() {
@@ -53,7 +57,7 @@ fn main() {
                 EntryType::Dirs => {
                     println!("====Directories====");
 
-                    let dirs = list_dirs(Path::new(path), args.all);
+                    let dirs = list_dirs(Path::new(path), args.all, args.sort);
                     for dir in dirs {
                         println!("Name: {}", dir.name);
                         println!("Size: {}", dir.size);
@@ -64,7 +68,7 @@ fn main() {
                 EntryType::Files => {
                     println!("====Files====");
 
-                    let files = list_files(Path::new(path), args.all);
+                    let files = list_files(Path::new(path), args.all, args.sort);
                     for file in files {
                         println!("Name: {}", file.name);
                         println!("Size: {}", file.size);
@@ -76,14 +80,14 @@ fn main() {
                 EntryType::All => {
                     println!("====Directories and files====");
 
-                    let dirs = list_dirs(Path::new(path), args.all);
+                    let dirs = list_dirs(Path::new(path), args.all, args.sort);
                     for dir in dirs {
                         println!("Name: {}", dir.name);
                         println!("Size: {}", dir.size);
                         println!("Hidden: {}", dir.hidden)
                     }
 
-                    let files = list_files(Path::new(path), args.all);
+                    let files = list_files(Path::new(path), args.all, args.sort);
                     for file in files {
                         println!("Name: {}", file.name);
                         println!("Size: {}", file.size);
@@ -103,9 +107,9 @@ struct File {
     size: u64,
 }
 
-fn list_files(path: &Path, include_hidden: bool) -> Vec<File> {
+fn list_files(path: &Path, include_hidden: bool, sort: bool) -> Vec<File> {
     if !path.is_dir() {
-        eprint!("Provided path is not a directory");
+        eprintln!("Provided path is not a directory");
         return Vec::new();
     }
 
@@ -169,6 +173,9 @@ fn list_files(path: &Path, include_hidden: bool) -> Vec<File> {
             }
         }
     }
+    if sort {
+        files.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    }
     return files;
 }
 
@@ -178,7 +185,7 @@ struct Directory {
     size: u64,
 }
 
-fn list_dirs(path: &Path, include_hidden: bool) -> Vec<Directory> {
+fn list_dirs(path: &Path, include_hidden: bool, sort: bool) -> Vec<Directory> {
     if !path.is_dir() {
         eprint!("Provided path is not a directory");
         return Vec::new();
@@ -236,6 +243,9 @@ fn list_dirs(path: &Path, include_hidden: bool) -> Vec<Directory> {
                 eprintln!("Failed to read an entry: {}", e);
             }
         }
+    }
+    if sort {
+        dirs.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     }
     return dirs;
 }

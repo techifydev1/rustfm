@@ -51,10 +51,9 @@ fn main() {
 
             match args.entry_type {
                 EntryType::Dirs => {
-
                     println!("====Directories====");
 
-                    let dirs = list_dirs(Path::new(path));
+                    let dirs = list_dirs(Path::new(path), args.all);
                     for dir in dirs {
                         println!("Name: {}", dir.name);
                         println!("Size: {}", dir.size);
@@ -63,10 +62,9 @@ fn main() {
                 }
 
                 EntryType::Files => {
-
                     println!("====Files====");
 
-                    let files = list_files(Path::new(path));
+                    let files = list_files(Path::new(path), args.all);
                     for file in files {
                         println!("Name: {}", file.name);
                         println!("Size: {}", file.size);
@@ -76,17 +74,16 @@ fn main() {
                 }
 
                 EntryType::All => {
-
                     println!("====Directories and files====");
 
-                    let dirs = list_dirs(Path::new(path));
+                    let dirs = list_dirs(Path::new(path), args.all);
                     for dir in dirs {
                         println!("Name: {}", dir.name);
                         println!("Size: {}", dir.size);
                         println!("Hidden: {}", dir.hidden)
                     }
 
-                    let files = list_files(Path::new(path));
+                    let files = list_files(Path::new(path), args.all);
                     for file in files {
                         println!("Name: {}", file.name);
                         println!("Size: {}", file.size);
@@ -95,7 +92,6 @@ fn main() {
                     }
                 }
             }
-
         }
     }
 }
@@ -107,7 +103,7 @@ struct File {
     size: u64,
 }
 
-fn list_files(path: &Path) -> Vec<File> {
+fn list_files(path: &Path, include_hidden: bool) -> Vec<File> {
     if !path.is_dir() {
         eprint!("Provided path is not a directory");
         return Vec::new();
@@ -133,6 +129,15 @@ fn list_files(path: &Path) -> Vec<File> {
                         continue;
                     }
                 };
+                if !include_hidden
+                    && entry
+                        .file_name()
+                        .to_string_lossy()
+                        .into_owned()
+                        .starts_with(".")
+                {
+                    continue;
+                }
 
                 if metadata.is_dir() {
                     continue;
@@ -173,7 +178,7 @@ struct Directory {
     size: u64,
 }
 
-fn list_dirs(path: &Path) -> Vec<Directory> {
+fn list_dirs(path: &Path, include_hidden: bool) -> Vec<Directory> {
     if !path.is_dir() {
         eprint!("Provided path is not a directory");
         return Vec::new();
@@ -200,7 +205,17 @@ fn list_dirs(path: &Path) -> Vec<Directory> {
                     }
                 };
 
-                if metadata.is_file() {
+                if !include_hidden
+                    && entry
+                        .file_name()
+                        .to_string_lossy()
+                        .into_owned()
+                        .starts_with(".")
+                {
+                    continue;
+                }
+
+                if !metadata.is_dir() {
                     continue;
                 }
 

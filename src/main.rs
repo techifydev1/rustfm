@@ -3,27 +3,28 @@ use std::{
     path::Path,
 };
 
-use clap::{Parser, Subcommand, Args};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 
 #[derive(Parser)]
 #[command(name = "Rustfm")]
 #[command(about = "A simple command line file manager")]
 #[command(version = "0.1")]
 struct Cli {
-
     #[command(subcommand)]
     command: Commands,
 }
-struct TypedEntry {
-    name: String,
-    file_type: String,
-    size: u64,
-}
-
 #[derive(Subcommand)]
 enum Commands {
     /// List files and directories
     List(ListArgs),
+}
+
+#[derive(ValueEnum, Clone, Default, Debug)]
+enum EntryType {
+    #[default]
+    All,
+    Files,
+    Dirs,
 }
 
 #[derive(Args, Default)]
@@ -35,13 +36,8 @@ struct ListArgs {
     #[arg(short, long)]
     all: bool,
 
-    /// Lists only files
-    #[arg(long, conflicts_with = "only_dirs")]
-    only_files: bool,
-
-    /// Lists only dirs
-    #[arg(long, conflicts_with = "only_files")]
-    only_dirs: bool,
+    #[arg(long = "type", value_enum, default_value_t = EntryType::All)]
+    entry_type: EntryType,
 }
 
 fn main() {
@@ -53,44 +49,94 @@ fn main() {
 
             println!("Exploring directory: {}", path);
 
-            list_dir(path, &args);
+            match args.entry_type {
+                EntryType::Dirs => {
+
+                    println!("====Directories====");
+
+                    let dirs = list_dirs(Path::new(path));
+                    for dir in dirs {
+                        println!("Name: {}", dir.name);
+                        println!("Size: {}", dir.size);
+                        println!("Hidden: {}", dir.hidden)
+                    }
+                }
+
+                EntryType::Files => {
+
+                    println!("====Files====");
+
+                    let files = list_files(Path::new(path));
+                    for file in files {
+                        println!("Name: {}", file.name);
+                        println!("Size: {}", file.size);
+                        println!("Type: {}", file.extension);
+                        println!("Hidden: {}", file.hidden);
+                    }
+                }
+
+                EntryType::All => {
+
+                    println!("====Directories and files====");
+
+                    let dirs = list_dirs(Path::new(path));
+                    for dir in dirs {
+                        println!("Name: {}", dir.name);
+                        println!("Size: {}", dir.size);
+                        println!("Hidden: {}", dir.hidden)
+                    }
+
+                    let files = list_files(Path::new(path));
+                    for file in files {
+                        println!("Name: {}", file.name);
+                        println!("Size: {}", file.size);
+                        println!("Type: {}", file.extension);
+                        println!("Hidden: {}", file.hidden);
+                    }
+                }
+            }
+
         }
     }
 }
 
-/// Lists files in a directory
-fn list_dir(path_string: &str, cli: &ListArgs) {
-    let path = Path::new(path_string);
+struct File {
+    name: String,
+    extension: String,
+    hidden: bool,
+    size: u64,
+}
+
+fn list_files(path: &Path) -> Vec<File> {
     if !path.is_dir() {
-        eprintln!("The path you entered is not a directory: {}", path_string);
-        return;
+        eprint!("Provided path is not a directory");
+        return Vec::new();
     }
+
+    let mut files: Vec<File> = Vec::new();
 
     let entries = match fs::read_dir(path) {
         Ok(entries) => entries,
         Err(e) => {
-            eprintln!("Failed to read directory: {}", e);
-            return;
+            eprintln!("Failed to read directory {}", e);
+            return Vec::new();
         }
     };
-
-    let mut directories: Vec<TypedEntry> = Vec::new();
-    let mut files: Vec<TypedEntry> = Vec::new();
 
     for entry_result in entries {
         match entry_result {
             Ok(entry) => {
-                if entry.file_name().to_string_lossy().starts_with(".") && !cli.all {
-                    continue;
-                }
-
-                let file_type = match entry.file_type() {
-                    Ok(file_t) => file_t,
+                let metadata = match entry.metadata() {
+                    Ok(meta) => meta,
                     Err(e) => {
-                        eprintln!("Failed to get file type: {}", e);
+                        eprintln!("Failed to get file's metadata: {}", e);
                         continue;
                     }
                 };
+
+                if metadata.is_dir() {
+                    continue;
+                }
 
                 let extension = entry
                     .path()
@@ -98,66 +144,83 @@ fn list_dir(path_string: &str, cli: &ListArgs) {
                     .and_then(|os_str| os_str.to_str())
                     .unwrap_or("none")
                     .to_owned();
+
+                let file = File {
+                    name: entry.file_name().to_string_lossy().into_owned(),
+                    extension: extension,
+                    hidden: entry
+                        .file_name()
+                        .to_string_lossy()
+                        .to_owned()
+                        .starts_with("."),
+                    size: metadata.len(),
+                };
+
+                files.push(file);
+            }
+
+            Err(e) => {
+                eprintln!("Failed to read an entry: {}", e);
+            }
+        }
+    }
+    return files;
+}
+
+struct Directory {
+    name: String,
+    hidden: bool,
+    size: u64,
+}
+
+fn list_dirs(path: &Path) -> Vec<Directory> {
+    if !path.is_dir() {
+        eprint!("Provided path is not a directory");
+        return Vec::new();
+    }
+
+    let mut dirs: Vec<Directory> = Vec::new();
+
+    let entries = match fs::read_dir(path) {
+        Ok(entries) => entries,
+        Err(e) => {
+            eprintln!("Failed to read directory {}", e);
+            return Vec::new();
+        }
+    };
+
+    for entry_result in entries {
+        match entry_result {
+            Ok(entry) => {
                 let metadata = match entry.metadata() {
-                    Ok(data) => data,
+                    Ok(meta) => meta,
                     Err(e) => {
                         eprintln!("Failed to get file's metadata: {}", e);
                         continue;
                     }
                 };
 
-                if file_type.is_dir() {
-                    if cli.only_files {
-                        continue;
-                    }
-                    let file = TypedEntry {
-                        name: entry.file_name().to_string_lossy().into_owned(),
-                        file_type: extension,
-                        size: metadata.len(),
-                    };
-                    directories.push(file);
-                } else if file_type.is_file() {
-                    if cli.only_dirs {
-                        continue;
-                    }
-                    let file = TypedEntry {
-                        name: entry.file_name().to_string_lossy().into_owned(),
-                        file_type: extension,
-                        size: metadata.len(),
-                    };
-                    files.push(file);
+                if metadata.is_file() {
+                    continue;
                 }
-                // println!("{:?}", entry.file_name().to_string_lossy());
+
+                let dir = Directory {
+                    name: entry.file_name().to_string_lossy().into_owned(),
+                    hidden: entry
+                        .file_name()
+                        .to_string_lossy()
+                        .to_owned()
+                        .starts_with("."),
+                    size: metadata.len(),
+                };
+
+                dirs.push(dir);
             }
+
             Err(e) => {
                 eprintln!("Failed to read an entry: {}", e);
             }
         }
     }
-
-    if !cli.only_files {
-        println!("---Directoryies---");
-        directories.sort_by(|a, b| a.name.cmp(&b.name));
-        for dir in &directories {
-            println!("[DIR] {}", dir.name);
-            println!("Size: {}", dir.size);
-            println!("Type: {}", dir.file_type)
-        }
-        println!("Total directories: {}", directories.len());
-    }
-
-    if !cli.only_dirs {
-        let mut total_size = 0;
-        println!("---Files---");
-        files.sort_by(|a, b| a.name.cmp(&b.name));
-        for file in &files {
-            println!("[FILE] {}", file.name);
-            println!("Size: {}", file.size);
-            println!("Type: {}", file.file_type);
-            total_size += file.size;
-        }
-
-        println!("Total files: {}", files.len());
-        println!("Total file size: {}", total_size);
-    }
+    return dirs;
 }

@@ -17,6 +17,9 @@ struct Cli {
 enum Commands {
     /// List files and directories
     List(ListArgs),
+
+    /// Create files and directories
+    Create(CreateArgs),
 }
 
 #[derive(ValueEnum, Clone, Default, Debug)]
@@ -25,6 +28,21 @@ enum EntryType {
     All,
     Files,
     Dirs,
+}
+
+#[derive(ValueEnum, Clone, Debug)]
+enum CreateType {
+    File, Dir
+}
+
+#[derive(Args)]
+struct CreateArgs {
+
+    #[arg(value_enum, long = "type")]
+    entry_type: CreateType,
+
+    /// Name or path of item to create
+    path: Option<String>
 }
 
 #[derive(Args, Default)]
@@ -95,6 +113,24 @@ fn main() {
                         println!("Hidden: {}", file.hidden);
                     }
                 }
+            }
+        }
+
+        Commands::Create(args) => {
+            match args.entry_type {
+                CreateType::Dir => {
+                    let path = args.path.as_deref().unwrap_or("./test");
+                    match fs::create_dir(path) {
+                        Ok(_e) => {
+                            println!("Directory created Sucessfully: {}",path);
+                        },
+
+                        Err(e) => {
+                            eprintln!("Failed to create directory: {}", e);
+                        }
+                    }
+                }
+                CreateType::File => {}
             }
         }
     }

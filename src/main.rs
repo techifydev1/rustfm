@@ -42,7 +42,11 @@ struct CreateArgs {
     entry_type: CreateType,
 
     /// Name or path of item to create
-    path: Option<String>
+    path: Option<String>,
+
+    /// Creates the preceding directories if it doesn't exist
+    #[arg(value_enum, long)]
+    create_if_not_exist: bool,
 }
 
 #[derive(Args, Default)]
@@ -120,9 +124,21 @@ fn main() {
             match args.entry_type {
                 CreateType::Dir => {
                     let path = args.path.as_deref().unwrap_or("./test");
+                    if args.create_if_not_exist {
+                        match fs::create_dir_all(path) {
+                            Ok(_s) => {
+                                println!("Directory created Sucessfully: {}", path);
+                            }
+
+                            Err(e) => {
+                                eprintln!("Failed to create directory: {}", e);
+                            }
+                        }
+                        return;
+                    }
                     match fs::create_dir(path) {
                         Ok(_e) => {
-                            println!("Directory created Sucessfully: {}",path);
+                            println!("Directory created Sucessfully: {}", path);
                         },
 
                         Err(e) => {

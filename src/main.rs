@@ -1,6 +1,7 @@
 use std::{
     fs::{self},
     path::Path,
+    fs::File as StdFile
 };
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -121,9 +122,9 @@ fn main() {
         }
 
         Commands::Create(args) => {
+            let path = args.path.as_deref().unwrap_or("./test");
             match args.entry_type {
                 CreateType::Dir => {
-                    let path = args.path.as_deref().unwrap_or("./test");
                     if args.create_if_not_exist {
                         match fs::create_dir_all(path) {
                             Ok(_s) => {
@@ -146,7 +147,33 @@ fn main() {
                         }
                     }
                 }
-                CreateType::File => {}
+                CreateType::File => {
+                    let path = Path::new(path);
+                    if args.create_if_not_exist {
+                        if let Some(parent) = path.parent() {
+                            match fs::create_dir_all(parent) {
+                                Ok(_r) => {
+                                    println!("Parent directories created: {}", parent.to_string_lossy());
+                                }
+
+                                Err(e) => {
+                                    println!("Failed to create parent directories: {}", e);
+                                    return;
+                                }
+                            }
+                        }
+                    }
+
+                    match StdFile::create(path) {
+                        Ok(_) => {
+                            println!("Sucessfully created file: {}", path.to_string_lossy());
+                        }
+                        Err(e) => {
+                            eprintln!("Failed to create file: {}", e);
+                        }
+                    }
+
+                }
             }
         }
     }

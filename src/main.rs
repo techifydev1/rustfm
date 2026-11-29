@@ -303,7 +303,7 @@ fn list_dirs(path: &Path, include_hidden: bool, sort: bool) -> Vec<Directory> {
 
 fn create_dir(path: &str, create_parent: bool) -> Result<(), Error> {
     if create_parent {
-        let _ = fs::create_dir_all(path)?;
+        fs::create_dir_all(path)?;
         // return
     } else {
         fs::create_dir(path)?;

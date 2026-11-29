@@ -1,5 +1,7 @@
 use std::{
-    fs::{self, File as StdFile, OpenOptions}, path::Path
+    fs::{self, OpenOptions},
+    io::Error,
+    path::Path,
 };
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -31,12 +33,12 @@ enum EntryType {
 
 #[derive(ValueEnum, Clone, Debug)]
 enum CreateType {
-    File, Dir
+    File,
+    Dir,
 }
 
 #[derive(Args)]
 struct CreateArgs {
-
     #[arg(value_enum, long = "type")]
     entry_type: CreateType,
 
@@ -123,50 +125,26 @@ fn main() {
             let path = &args.path;
             match args.entry_type {
                 CreateType::Dir => {
-                    if args.create_parents {
-                        match fs::create_dir_all(path) {
-                            Ok(_s) => {
-                                println!("Directory created Sucessfully: {}", path);
-                            }
-
-                            Err(e) => {
-                                eprintln!("Failed to create directory: {}", e);
-                            }
+                    match create_dir(path, args.create_parents) {
+                        Ok(_) => {
+                            println!("Sucessfully created directory: {}", path);
                         }
-                        return;
-                    }
-                    match fs::create_dir(path) {
-                        Ok(_e) => {
-                            println!("Directory created Sucessfully: {}", path);
-                        },
 
                         Err(e) => {
-                            eprintln!("Failed to create directory: {}", e);
+                            println!("Failed to create directory: {}", e);
                         }
                     }
                 }
                 CreateType::File => {
-                    let path = Path::new(path);
-                    if args.create_parents {
-                        if let Some(parent) = path.parent() && !parent.as_os_str().is_empty() {
-                            match fs::create_dir_all(parent) {
-                                Ok(_r) => {
-                                    println!("Parent directories created: {}", parent.to_string_lossy());
-                                }
+                    match create_file(path, args.create_parents) {
+                        Ok(_r) => {
+                            println!("Sucessfully created file: {}", path);
+                        }
 
-                                Err(e) => {
-                                    println!("Failed to create parent directories: {}", e);
-                                    return;
-                                }
-                            }
+                        Err(e) => {
+                            eprintln!("Failed to create file: {}", e);
                         }
                     }
-
-                    match OpenOptions::new().write(true).create_new(true).open(path) {
-                        Ok(_) => println!("Sucessfully created filek: {}", path.to_string_lossy()),
-                        Err(e) => eprintln!("Failed to create file: {}", e)
-                    }
-
                 }
             }
         }
@@ -321,4 +299,27 @@ fn list_dirs(path: &Path, include_hidden: bool, sort: bool) -> Vec<Directory> {
         dirs.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     }
     return dirs;
+}
+
+fn create_dir(path: &str, create_parent: bool) -> Result<(), Error> {
+    if create_parent {
+        let _ = fs::create_dir_all(path)?;
+        // return
+    } else {
+        fs::create_dir(path)?;
+    };
+    Ok(())
+}
+
+fn create_file(path: &str, create_parent: bool) -> Result<(), Error> {
+    let parsed_path = Path::new(path);
+    if create_parent {
+        if let Some(parent) = parsed_path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            fs::create_dir_all(parent)?;
+        }
+    };
+    OpenOptions::new().write(true).create_new(true).open(parsed_path)?;
+    Ok(())
 }

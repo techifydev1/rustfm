@@ -1,7 +1,5 @@
 use std::{
-    fs::{self, OpenOptions},
-    io::Error,
-    path::Path,
+    fs::{self, OpenOptions}, io::Error, path::Path,
 };
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -21,6 +19,9 @@ enum Commands {
 
     /// Create files and directories
     Create(CreateArgs),
+
+    /// Delete file and directory
+    Delete(DeleteArgs),
 }
 
 #[derive(ValueEnum, Clone, Default, Debug)]
@@ -37,6 +38,11 @@ enum CreateType {
     Dir,
 }
 
+#[derive(ValueEnum, Clone, Debug)]
+enum DeleteType {
+    File, Dir
+}
+
 #[derive(Args)]
 struct CreateArgs {
     #[arg(value_enum, long = "type")]
@@ -48,6 +54,17 @@ struct CreateArgs {
     /// Creates the preceding directories if it doesn't exist
     #[arg(long = "parents")]
     create_parents: bool,
+}
+
+#[derive(Args)]
+struct DeleteArgs {
+    #[arg(value_enum, long = "type")]
+    entry_type: DeleteType,
+
+    path: String,
+
+    #[arg(long)]
+    recursive: bool,
 }
 
 #[derive(Args, Default)]
@@ -127,22 +144,53 @@ fn main() {
                 CreateType::Dir => {
                     match create_dir(path, args.create_parents) {
                         Ok(_) => {
-                            println!("Sucessfully created directory: {}", path);
+                            println!("Successfully created directory: {}", path);
                         }
 
                         Err(e) => {
-                            println!("Failed to create directory: {}", e);
+                            eprintln!("Failed to create directory: {}", e);
                         }
                     }
                 }
                 CreateType::File => {
                     match create_file(path, args.create_parents) {
                         Ok(_r) => {
-                            println!("Sucessfully created file: {}", path);
+                            println!("Successfully created file: {}", path);
                         }
 
                         Err(e) => {
                             eprintln!("Failed to create file: {}", e);
+                        }
+                    }
+                }
+            }
+        }
+
+        Commands::Delete(args) => {
+            let path = &args.path;
+            let parsed_path = Path::new(path);
+
+            match args.entry_type {
+                DeleteType::Dir => {
+                    match delete_directory(parsed_path, args.recursive) {
+                        Ok(_) => {
+                            println!("Successfully deleted directory: {}", path);
+                        }
+
+                        Err(e) => {
+                            eprintln!("Failed to delete directory: {}", e);
+                        }
+                    }
+                }
+
+                DeleteType::File => {
+                    match delete_file(parsed_path) {
+                        Ok(_) => {
+                            println!("Successfully deleted file: {}", path);
+                        }
+
+                        Err(e) => {
+                            eprintln!("Faield to delete file: {}", e)
                         }
                     }
                 }
@@ -304,7 +352,6 @@ fn list_dirs(path: &Path, include_hidden: bool, sort: bool) -> Vec<Directory> {
 fn create_dir(path: &str, create_parent: bool) -> Result<(), Error> {
     if create_parent {
         fs::create_dir_all(path)?;
-        // return
     } else {
         fs::create_dir(path)?;
     };
@@ -321,5 +368,20 @@ fn create_file(path: &str, create_parent: bool) -> Result<(), Error> {
         }
     };
     OpenOptions::new().write(true).create_new(true).open(parsed_path)?;
+    Ok(())
+}
+
+
+fn delete_directory(path: &Path, recursive: bool) -> Result<(), Error> {
+    if recursive {
+        fs::remove_dir_all(path)?;
+    } else {
+        fs::remove_dir(path)?;
+    };
+    Ok(())
+}
+
+fn delete_file(path: &Path) -> Result<(), Error> {
+    fs::remove_file(path)?;
     Ok(())
 }

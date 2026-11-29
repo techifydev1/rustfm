@@ -1,7 +1,5 @@
 use std::{
-    fs::{self},
-    path::Path,
-    fs::File as StdFile
+    fs::{self, File as StdFile, OpenOptions}, path::Path
 };
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -43,11 +41,11 @@ struct CreateArgs {
     entry_type: CreateType,
 
     /// Name or path of item to create
-    path: Option<String>,
+    path: String,
 
     /// Creates the preceding directories if it doesn't exist
-    #[arg(value_enum, long)]
-    create_if_not_exist: bool,
+    #[arg(long = "parents")]
+    create_parents: bool,
 }
 
 #[derive(Args, Default)]
@@ -122,10 +120,10 @@ fn main() {
         }
 
         Commands::Create(args) => {
-            let path = args.path.as_deref().unwrap_or("./test");
+            let path = &args.path;
             match args.entry_type {
                 CreateType::Dir => {
-                    if args.create_if_not_exist {
+                    if args.create_parents {
                         match fs::create_dir_all(path) {
                             Ok(_s) => {
                                 println!("Directory created Sucessfully: {}", path);
@@ -149,8 +147,8 @@ fn main() {
                 }
                 CreateType::File => {
                     let path = Path::new(path);
-                    if args.create_if_not_exist {
-                        if let Some(parent) = path.parent() {
+                    if args.create_parents {
+                        if let Some(parent) = path.parent() && !parent.as_os_str().is_empty() {
                             match fs::create_dir_all(parent) {
                                 Ok(_r) => {
                                     println!("Parent directories created: {}", parent.to_string_lossy());
@@ -164,13 +162,9 @@ fn main() {
                         }
                     }
 
-                    match StdFile::create(path) {
-                        Ok(_) => {
-                            println!("Sucessfully created file: {}", path.to_string_lossy());
-                        }
-                        Err(e) => {
-                            eprintln!("Failed to create file: {}", e);
-                        }
+                    match OpenOptions::new().write(true).create_new(true).open(path) {
+                        Ok(_) => println!("Sucessfully created filek: {}", path.to_string_lossy()),
+                        Err(e) => eprintln!("Failed to create file: {}", e)
                     }
 
                 }

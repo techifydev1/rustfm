@@ -22,6 +22,9 @@ enum Commands {
 
     /// Delete file and directory
     Delete(DeleteArgs),
+
+    /// Rename files and Directories
+    Rename(RenameArgs),
 }
 
 #[derive(ValueEnum, Clone, Default, Debug)]
@@ -82,6 +85,20 @@ struct ListArgs {
     /// Sorts the output
     #[arg(short, long)]
     sort: bool,
+}
+
+#[derive(ValueEnum, Clone, Debug)]
+enum RenameType {
+    File, Dir
+}
+
+#[derive(Args)]
+struct RenameArgs {
+    from: String,
+    to: String,
+
+    #[arg(long = "type", value_enum)]
+    entry_type: RenameType
 }
 
 fn main() {
@@ -191,6 +208,33 @@ fn main() {
 
                         Err(e) => {
                             eprintln!("Faield to delete file: {}", e)
+                        }
+                    }
+                }
+            }
+        }
+
+        Commands::Rename(args) => {
+            let from = args.from;
+            let to = args.to;
+
+            match args.entry_type {
+                RenameType::Dir => {
+                    match rename_dir(&from, &to) {
+                        Ok(_) => println!("Successfully renamed {} to {}", from, to),
+
+                        Err(e) => {
+                            eprintln!("Failed to rename directory: {}", e);
+                        }
+                    }
+                }
+
+                RenameType::File => {
+                    match rename_file(&from, &to) {
+                        Ok(_) => println!("Successfully renamed {} to {}", from, to),
+
+                        Err(e) => {
+                            eprintln!("Failed to rename file: {}", e);
                         }
                     }
                 }
@@ -384,4 +428,12 @@ fn delete_directory(path: &Path, recursive: bool) -> Result<(), Error> {
 fn delete_file(path: &Path) -> Result<(), Error> {
     fs::remove_file(path)?;
     Ok(())
+}
+
+fn rename_dir(from: &str, to: &str) -> Result<(), Error> {
+    fs::rename(from, to)
+}
+
+fn rename_file(from: &str, to: &str) -> Result<(), Error> {
+    fs::rename(from, to)
 }

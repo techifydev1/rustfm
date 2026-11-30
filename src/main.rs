@@ -1,5 +1,7 @@
 use std::{
-    fs::{self, OpenOptions}, io::{self, Error, Write}, path::Path,
+    fs::{self, OpenOptions},
+    io::{self, Error, Write},
+    path::Path,
 };
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -43,7 +45,8 @@ enum CreateType {
 
 #[derive(ValueEnum, Clone, Debug)]
 enum DeleteType {
-    File, Dir
+    File,
+    Dir,
 }
 
 #[derive(Args)]
@@ -68,6 +71,9 @@ struct DeleteArgs {
 
     #[arg(long)]
     recursive: bool,
+
+    #[arg(long = "yes", short = 'y')]
+    confirm_delete: bool,
 }
 
 #[derive(Args, Default)]
@@ -89,7 +95,8 @@ struct ListArgs {
 
 #[derive(ValueEnum, Clone, Debug)]
 enum RenameType {
-    File, Dir
+    File,
+    Dir,
 }
 
 #[derive(Args)]
@@ -98,7 +105,7 @@ struct RenameArgs {
     to: String,
 
     #[arg(long = "type", value_enum)]
-    entry_type: RenameType
+    entry_type: RenameType,
 }
 
 fn main() {
@@ -158,28 +165,24 @@ fn main() {
         Commands::Create(args) => {
             let path = &args.path;
             match args.entry_type {
-                CreateType::Dir => {
-                    match create_dir(path, args.create_parents) {
-                        Ok(_) => {
-                            println!("Successfully created directory: {}", path);
-                        }
-
-                        Err(e) => {
-                            eprintln!("Failed to create directory: {}", e);
-                        }
+                CreateType::Dir => match create_dir(path, args.create_parents) {
+                    Ok(_) => {
+                        println!("Successfully created directory: {}", path);
                     }
-                }
-                CreateType::File => {
-                    match create_file(path, args.create_parents) {
-                        Ok(_r) => {
-                            println!("Successfully created file: {}", path);
-                        }
 
-                        Err(e) => {
-                            eprintln!("Failed to create file: {}", e);
-                        }
+                    Err(e) => {
+                        eprintln!("Failed to create directory: {}", e);
                     }
-                }
+                },
+                CreateType::File => match create_file(path, args.create_parents) {
+                    Ok(_r) => {
+                        println!("Successfully created file: {}", path);
+                    }
+
+                    Err(e) => {
+                        eprintln!("Failed to create file: {}", e);
+                    }
+                },
             }
         }
 
@@ -187,13 +190,14 @@ fn main() {
             let path = &args.path;
             let parsed_path = Path::new(path);
 
-            if !confirm_deletion(parsed_path, args.recursive) {
-                println!("You didn't confirm the deletion");
-                return;
-            }
-
             match args.entry_type {
                 DeleteType::Dir => {
+                    if !args.confirm_delete {
+                        if !confirm_deletion(parsed_path, args.recursive) {
+                            println!("You didn't confirm the deletion");
+                            return;
+                        }
+                    }
                     match delete_directory(parsed_path, args.recursive) {
                         Ok(_) => {
                             println!("Successfully deleted directory: {}", path);
@@ -205,17 +209,15 @@ fn main() {
                     }
                 }
 
-                DeleteType::File => {
-                    match delete_file(parsed_path) {
-                        Ok(_) => {
-                            println!("Successfully deleted file: {}", path);
-                        }
-
-                        Err(e) => {
-                            eprintln!("Faield to delete file: {}", e)
-                        }
+                DeleteType::File => match delete_file(parsed_path) {
+                    Ok(_) => {
+                        println!("Successfully deleted file: {}", path);
                     }
-                }
+
+                    Err(e) => {
+                        eprintln!("Faield to delete file: {}", e)
+                    }
+                },
             }
         }
 
@@ -224,25 +226,21 @@ fn main() {
             let to = args.to;
 
             match args.entry_type {
-                RenameType::Dir => {
-                    match rename_dir(&from, &to) {
-                        Ok(_) => println!("Successfully renamed {} to {}", from, to),
+                RenameType::Dir => match rename_dir(&from, &to) {
+                    Ok(_) => println!("Successfully renamed {} to {}", from, to),
 
-                        Err(e) => {
-                            eprintln!("Failed to rename directory: {}", e);
-                        }
+                    Err(e) => {
+                        eprintln!("Failed to rename directory: {}", e);
                     }
-                }
+                },
 
-                RenameType::File => {
-                    match rename_file(&from, &to) {
-                        Ok(_) => println!("Successfully renamed {} to {}", from, to),
+                RenameType::File => match rename_file(&from, &to) {
+                    Ok(_) => println!("Successfully renamed {} to {}", from, to),
 
-                        Err(e) => {
-                            eprintln!("Failed to rename file: {}", e);
-                        }
+                    Err(e) => {
+                        eprintln!("Failed to rename file: {}", e);
                     }
-                }
+                },
             }
         }
     }
@@ -416,10 +414,12 @@ fn create_file(path: &str, create_parent: bool) -> Result<(), Error> {
             fs::create_dir_all(parent)?;
         }
     };
-    OpenOptions::new().write(true).create_new(true).open(parsed_path)?;
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(parsed_path)?;
     Ok(())
 }
-
 
 fn delete_directory(path: &Path, recursive: bool) -> Result<(), Error> {
     if recursive {
@@ -445,7 +445,10 @@ fn rename_file(from: &str, to: &str) -> Result<(), Error> {
 
 fn confirm_deletion(path: &Path, recursive: bool) -> bool {
     if recursive {
-        println!("You are about to delete {} and its children", path.display());
+        println!(
+            "You are about to delete {} and its children",
+            path.display()
+        );
     } else {
         println!("You're about to delete {}", path.display());
     };

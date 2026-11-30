@@ -188,7 +188,8 @@ fn main() {
             let parsed_path = Path::new(path);
 
             if !confirm_deletion(parsed_path, args.recursive) {
-                println!("You didn't confirm the deletion")
+                println!("You didn't confirm the deletion");
+                return;
             }
 
             match args.entry_type {

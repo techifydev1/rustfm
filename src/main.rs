@@ -1,5 +1,5 @@
 use std::{
-    fs::{self, OpenOptions}, io::Error, path::Path,
+    fs::{self, OpenOptions}, io::{self, Error, Write}, path::Path,
 };
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -186,6 +186,10 @@ fn main() {
         Commands::Delete(args) => {
             let path = &args.path;
             let parsed_path = Path::new(path);
+
+            if !confirm_deletion(parsed_path, args.recursive) {
+                println!("You didn't confirm the deletion")
+            }
 
             match args.entry_type {
                 DeleteType::Dir => {
@@ -436,4 +440,25 @@ fn rename_dir(from: &str, to: &str) -> Result<(), Error> {
 
 fn rename_file(from: &str, to: &str) -> Result<(), Error> {
     fs::rename(from, to)
+}
+
+fn confirm_deletion(path: &Path, recursive: bool) -> bool {
+    if recursive {
+        println!("You are about to delete {} and its children", path.display());
+    } else {
+        println!("You're about to delete {}", path.display());
+    };
+
+    println!("Are you sure you want to continue? [y/N]");
+
+    if io::stdout().flush().is_err() {
+        return false;
+    };
+
+    let mut input = String::new();
+    if io::stdin().read_line(&mut input).is_err() {
+        return false;
+    };
+
+    matches!(input.trim().to_lowercase().as_str(), "y" | "yes")
 }

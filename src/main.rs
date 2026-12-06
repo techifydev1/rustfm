@@ -1,7 +1,7 @@
 use std::{
     fs::{self, OpenOptions},
     io::{self, Error, Write},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -31,7 +31,7 @@ enum Commands {
     Rename(RenameArgs),
 
     /// Copy File/ Directories
-    Copy(CopyArgs)
+    Copy(CopyArgs),
 }
 
 #[derive(ValueEnum, Clone, Default, Debug)]
@@ -104,12 +104,13 @@ struct CopyArgs {
     to: String,
 
     #[arg(long = "type", short = 't')]
-    copy_type: CopyType
+    copy_type: CopyType,
 }
 
 #[derive(Debug, ValueEnum, Clone)]
 enum CopyType {
-    File, Dir
+    File,
+    Dir,
 }
 
 #[derive(ValueEnum, Clone, Debug)]
@@ -265,14 +266,42 @@ fn main() {
 
         Commands::Copy(args) => {
             let from = Path::new(&args.from);
-            let to = Path::new(&args.to);
-            match args.copy_type {
-                CopyType::File => match copy_file(from, to) {
-                    Ok(_) => println!("Successfully copied {} to {}", from.to_string_lossy(), to.to_string_lossy()),
-                    Err(e) => eprintln!("Failed to copy {} to {} : {}", from.to_string_lossy(), to.to_string_lossy(), e)
-                }
+            let mut to = PathBuf::from(&args.to);
 
-                CopyType::Dir => println!("Coming soon!")
+            if to.is_dir() && from.is_file() {
+                if let Some(file_name) = from.file_name() {
+                    to.push(file_name);
+                }
+            }
+
+            match args.copy_type {
+                CopyType::File => match copy_file(from, &to) {
+                    Ok(_) => println!(
+                        "Successfully copied {} to {}",
+                        from.to_string_lossy(),
+                        to.to_string_lossy()
+                    ),
+                    Err(e) => eprintln!(
+                        "Failed to copy {} to {} : {}",
+                        from.to_string_lossy(),
+                        to.to_string_lossy(),
+                        e
+                    ),
+                },
+
+                CopyType::Dir => match copy_dir(from, &to) {
+                    Ok(_) => println!(
+                        "Successfully copied {} to {}",
+                        from.to_string_lossy(),
+                        to.to_string_lossy()
+                    ),
+                    Err(e) => eprintln!(
+                        "Faield to copy {} to {} : {}",
+                        from.to_string_lossy(),
+                        to.to_string_lossy(),
+                        e
+                    ),
+                },
             }
         }
     }
@@ -499,8 +528,22 @@ fn confirm_deletion(path: &Path, recursive: bool) -> bool {
     matches!(input.trim().to_lowercase().as_str(), "y" | "yes")
 }
 
-
 fn copy_file(from: &Path, to: &Path) -> Result<(), Error> {
     fs::copy(from, to)?;
+    Ok(())
+}
+
+fn copy_dir(from: &Path, to: &Path) -> Result<(), Error> {
+    fs::create_dir_all(to)?;
+    let entries = fs::read_dir(from)?;
+    for entry in entries {
+        let entry = entry?;
+        let typ = entry.file_type()?;
+        if typ.is_dir() {
+            copy_dir(&entry.path(), &to.join(entry.file_name()))?;
+        } else {
+            fs::copy(entry.path(), to.join(entry.file_name()))?;
+        }
+    }
     Ok(())
 }

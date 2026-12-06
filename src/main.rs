@@ -1,5 +1,7 @@
 use std::{
-    fs::{self, OpenOptions, canonicalize}, io::{self, Error, ErrorKind, Write}, path::{self, Path, PathBuf},
+    fs::{self, OpenOptions},
+    io::{self, Error, ErrorKind, Write, stdout},
+    path::{self, Path, PathBuf},
 };
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -101,7 +103,7 @@ struct CopyArgs {
     from: String,
     to: String,
 
-    #[arg(long = "type", short = 't')]
+    #[arg(long = "type", short = 't', value_enum)]
     copy_type: CopyType,
 }
 
@@ -272,6 +274,10 @@ fn main() {
                 }
             }
 
+            if to.exists() && confirm_copy_overwrite() == false {
+                println!("You rejected to override, exiting...");
+                return;
+            }
             match args.copy_type {
                 CopyType::File => match copy_file(from, &to) {
                     Ok(_) => println!(
@@ -535,13 +541,22 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), Error> {
     let abs_from_path = path::absolute(from)?;
     let abs_to_path = path::absolute(to)?;
 
-
-    if abs_to_path.starts_with(abs_from_path) {
+    if abs_to_path.starts_with(&abs_from_path) {
         return Err(Error::new(
             ErrorKind::InvalidInput,
             "Cannot copy a directory into itself or one of its subdirectories",
         ));
     };
+
+    if any_contradiction(to, &to.join(from))? {
+        if !confirm_copy_overwrite() {
+            // eprintln!("You didnn't confirm if to overwrite file/directory");
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                "You didn't confirm if to overwrite file/directory",
+            ));
+        }
+    }
 
     fs::create_dir_all(to)?;
     let entries = fs::read_dir(from)?;
@@ -549,10 +564,54 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), Error> {
         let entry = entry?;
         let typ = entry.file_type()?;
         if typ.is_dir() {
+            if any_contradiction(&entry.path(), &to.join(entry.file_name()))? {
+                if !confirm_copy_overwrite() {
+                    // eprintln!("You didnn't confirm if to overwrite file/directory");
+                    return Err(Error::new(
+                        ErrorKind::InvalidInput,
+                        "You didnn't confirm if to overwrite file/directory",
+                    ));
+                }
+            }
             copy_dir(&entry.path(), &to.join(entry.file_name()))?;
         } else {
             fs::copy(entry.path(), to.join(entry.file_name()))?;
         }
     }
     Ok(())
+}
+
+fn confirm_copy_overwrite() -> bool {
+    println!("This file/directory already exists, will you like to override it? [y/N]");
+    if stdout().flush().is_err() {
+        return false;
+    }
+    let mut input = String::new();
+    if io::stdin().read_line(&mut input).is_err() {
+        return false;
+    };
+    matches!(input.trim().to_lowercase().as_str(), "y" | "yes")
+}
+
+fn any_contradiction(to: &Path, from: &Path) -> Result<bool, Error> {
+    let dimensions = get_dir_dimensions(to)?;
+    Ok(dimensions.contains(&from.to_string_lossy().to_string()))
+}
+
+fn get_dir_dimensions(path: &Path) -> Result<Vec<String>, Error> {
+    let mut dimensions: Vec<String> = Vec::new();
+
+    if path.is_dir() {
+        for entry in fs::read_dir(path)? {
+            let entry = entry?;
+            let path = entry.path();
+            dimensions.push(path.to_string_lossy().to_string());
+
+            if entry.file_type()?.is_dir() {
+                get_dir_dimensions(&path)?;
+            }
+        }
+    }
+
+    return Ok(dimensions);
 }

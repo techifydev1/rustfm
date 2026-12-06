@@ -1,7 +1,5 @@
 use std::{
-    fs::{self, OpenOptions},
-    io::{self, Error, Write},
-    path::{Path, PathBuf},
+    fs::{self, OpenOptions, canonicalize}, io::{self, Error, ErrorKind, Write}, path::{self, Path, PathBuf},
 };
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -534,6 +532,17 @@ fn copy_file(from: &Path, to: &Path) -> Result<(), Error> {
 }
 
 fn copy_dir(from: &Path, to: &Path) -> Result<(), Error> {
+    let abs_from_path = path::absolute(from)?;
+    let abs_to_path = path::absolute(to)?;
+
+
+    if abs_to_path.starts_with(abs_from_path) {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            "Cannot copy a directory into itself or one of its subdirectories",
+        ));
+    };
+
     fs::create_dir_all(to)?;
     let entries = fs::read_dir(from)?;
     for entry in entries {

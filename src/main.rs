@@ -14,6 +14,8 @@ struct Cli {
     #[command(subcommand)]
     command: Commands,
 }
+
+/// Available commands
 #[derive(Subcommand)]
 enum Commands {
     /// List files and directories
@@ -27,6 +29,9 @@ enum Commands {
 
     /// Rename files and Directories
     Rename(RenameArgs),
+
+    /// Copy File/ Directories
+    Copy(CopyArgs)
 }
 
 #[derive(ValueEnum, Clone, Default, Debug)]
@@ -91,6 +96,20 @@ struct ListArgs {
     /// Sorts the output
     #[arg(short, long)]
     sort: bool,
+}
+
+#[derive(Args)]
+struct CopyArgs {
+    from: String,
+    to: String,
+
+    #[arg(long = "type", short = 't')]
+    copy_type: CopyType
+}
+
+#[derive(Debug, ValueEnum, Clone)]
+enum CopyType {
+    File, Dir
 }
 
 #[derive(ValueEnum, Clone, Debug)]
@@ -241,6 +260,19 @@ fn main() {
                         eprintln!("Failed to rename file: {}", e);
                     }
                 },
+            }
+        }
+
+        Commands::Copy(args) => {
+            let from = Path::new(&args.from);
+            let to = Path::new(&args.to);
+            match args.copy_type {
+                CopyType::File => match copy_file(from, to) {
+                    Ok(_) => println!("Successfully copied {} to {}", from.to_string_lossy(), to.to_string_lossy()),
+                    Err(e) => eprintln!("Failed to copy {} to {} : {}", from.to_string_lossy(), to.to_string_lossy(), e)
+                }
+
+                CopyType::Dir => println!("Coming soon!")
             }
         }
     }
@@ -465,4 +497,10 @@ fn confirm_deletion(path: &Path, recursive: bool) -> bool {
     };
 
     matches!(input.trim().to_lowercase().as_str(), "y" | "yes")
+}
+
+
+fn copy_file(from: &Path, to: &Path) -> Result<(), Error> {
+    fs::copy(from, to)?;
+    Ok(())
 }

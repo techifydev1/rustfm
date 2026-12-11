@@ -548,7 +548,7 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), Error> {
         ));
     };
 
-    if any_contradiction(to, &to.join(from))? {
+    if any_contradiction(to, &to.join(from), from)? {
         if !confirm_copy_overwrite() {
             // eprintln!("You didnn't confirm if to overwrite file/directory");
             return Err(Error::new(
@@ -564,7 +564,7 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), Error> {
         let entry = entry?;
         let typ = entry.file_type()?;
         if typ.is_dir() {
-            if any_contradiction(&entry.path(), &to.join(entry.file_name()))? {
+            if any_contradiction(&entry.path(), &to.join(entry.file_name()), from)? {
                 if !confirm_copy_overwrite() {
                     // eprintln!("You didnn't confirm if to overwrite file/directory");
                     return Err(Error::new(
@@ -593,9 +593,17 @@ fn confirm_copy_overwrite() -> bool {
     matches!(input.trim().to_lowercase().as_str(), "y" | "yes")
 }
 
-fn any_contradiction(to: &Path, from: &Path) -> Result<bool, Error> {
+fn any_contradiction(to: &Path, from: &Path, root_path: &Path) -> Result<bool, Error> {
     let dimensions = get_dir_dimensions(to)?;
-    Ok(dimensions.contains(&from.to_string_lossy().to_string()))
+    let striped_from = from
+        .strip_prefix(root_path)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
+
+    Ok(dimensions.iter().any(|dir| {
+        Path::new(dir)
+            .strip_prefix(to)
+            .is_ok_and(|relative| relative == striped_from)
+    }))
 }
 
 fn get_dir_dimensions(path: &Path) -> Result<Vec<String>, Error> {

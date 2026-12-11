@@ -548,7 +548,7 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), Error> {
         ));
     };
 
-    if any_contradiction(to, &to.join(from), from)? {
+    if any_contradiction(&to, &from, &from)? {
         if !confirm_copy_overwrite() {
             // eprintln!("You didnn't confirm if to overwrite file/directory");
             return Err(Error::new(
@@ -563,19 +563,19 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), Error> {
     for entry in entries {
         let entry = entry?;
         let typ = entry.file_type()?;
-        if typ.is_dir() {
-            if any_contradiction(&entry.path(), &to.join(entry.file_name()), from)? {
-                if !confirm_copy_overwrite() {
-                    // eprintln!("You didnn't confirm if to overwrite file/directory");
-                    return Err(Error::new(
-                        ErrorKind::InvalidInput,
-                        "You didnn't confirm if to overwrite file/directory",
-                    ));
-                }
+        if any_contradiction(&to, &entry.path(), &from)? {
+            if !confirm_copy_overwrite() {
+                // eprintln!("You didnn't confirm if to overwrite file/directory");
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    "You didnn't confirm if to overwrite file/directory",
+                ));
             }
+        }
+        if typ.is_dir() {
             copy_dir(&entry.path(), &to.join(entry.file_name()))?;
         } else {
-            fs::copy(entry.path(), to.join(entry.file_name()))?;
+            fs::copy(&entry.path(), to.join(entry.file_name()))?;
         }
     }
     Ok(())

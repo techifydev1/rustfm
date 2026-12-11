@@ -293,7 +293,7 @@ fn main() {
                     ),
                 },
 
-                CopyType::Dir => match copy_dir(from, &to) {
+                CopyType::Dir => match copy_dir(&from, &to, &from, &to) {
                     Ok(_) => println!(
                         "Successfully copied {} to {}",
                         from.to_string_lossy(),
@@ -537,7 +537,7 @@ fn copy_file(from: &Path, to: &Path) -> Result<(), Error> {
     Ok(())
 }
 
-fn copy_dir(from: &Path, to: &Path) -> Result<(), Error> {
+fn copy_dir(from: &Path, to: &Path, source_root: &Path, destination_root: &Path) -> Result<(), Error> {
     let abs_from_path = path::absolute(from)?;
     let abs_to_path = path::absolute(to)?;
 
@@ -548,7 +548,7 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), Error> {
         ));
     };
 
-    if any_contradiction(&to, &from, &from)? {
+    if any_contradiction(&destination_root, &from, source_root)? {
         if !confirm_copy_overwrite() {
             // eprintln!("You didnn't confirm if to overwrite file/directory");
             return Err(Error::new(
@@ -563,7 +563,7 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), Error> {
     for entry in entries {
         let entry = entry?;
         let typ = entry.file_type()?;
-        if any_contradiction(&to, &entry.path(), &from)? {
+        if any_contradiction(&destination_root, &entry.path(), source_root)? {
             if !confirm_copy_overwrite() {
                 // eprintln!("You didnn't confirm if to overwrite file/directory");
                 return Err(Error::new(
@@ -573,7 +573,7 @@ fn copy_dir(from: &Path, to: &Path) -> Result<(), Error> {
             }
         }
         if typ.is_dir() {
-            copy_dir(&entry.path(), &to.join(entry.file_name()))?;
+            copy_dir(&entry.path(), &to.join(entry.file_name()), source_root, destination_root)?;
         } else {
             fs::copy(&entry.path(), to.join(entry.file_name()))?;
         }

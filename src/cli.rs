@@ -1,7 +1,7 @@
 use clap::{Parser, Subcommand};
 
 use crate::commands::{
-    copy::CopyArgs, create::CreateArgs, delete::DeleteArgs, list::ListArgs, rename::RenameArgs,
+    copy::CopyArgs, create::CreateArgs, delete::DeleteArgs, list::ListArgs, rename::RenameArgs, search::SearchArgs,
 };
 
 #[derive(Subcommand)]
@@ -20,6 +20,9 @@ pub enum Commands {
 
     /// Copy args
     Copy(CopyArgs),
+
+    /// Search for files and directory
+    Search(SearchArgs)
 }
 
 #[derive(Parser)]

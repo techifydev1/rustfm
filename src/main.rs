@@ -1,4 +1,3 @@
-
 mod cli;
 mod commands;
 mod file_system;
@@ -15,6 +14,8 @@ use commands::{
     list::{EntryType, list_dirs, list_files},
     rename::{RenameType, rename_dir, rename_file},
 };
+
+use crate::commands::search::search;
 
 fn main() {
     let cli = Cli::parse();
@@ -194,6 +195,17 @@ fn main() {
                         e
                     ),
                 },
+            }
+        }
+
+        Commands::Search(args) => {
+            let parsed_path = Path::new(&args.path);
+            let result = search(parsed_path, &args.entry_type, &args.keyword);
+            for res in result {
+                println!("Name: {}", res.name);
+                println!("Size: {}", res.size);
+                println!("Type: {}", res.extension);
+                println!("Hidden: {}", res.hidden);
             }
         }
     }

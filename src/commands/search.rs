@@ -36,7 +36,7 @@ pub fn search(path: &Path, entry_type: &EntryType, keyword: &str) -> Vec<SearchR
             let files = list_files(path, true, true);
             let dirs = list_dirs(path, true, true);
             for file in files {
-                if !file.name.contains(keyword) || !file.extension.contains(keyword) {
+                if !file.name.to_lowercase().contains(&keyword.to_lowercase()) && !file.extension.to_lowercase().contains(&keyword.to_lowercase()) {
                     continue;
                 }
                 let new_entry = SearchResult {
@@ -49,7 +49,7 @@ pub fn search(path: &Path, entry_type: &EntryType, keyword: &str) -> Vec<SearchR
             }
 
             for dir in dirs {
-                if !dir.name.contains(keyword) {
+                if !dir.name.to_lowercase().contains(&keyword.to_lowercase()) {
                     continue;
                 }
                 let new_entry = SearchResult {
@@ -66,7 +66,7 @@ pub fn search(path: &Path, entry_type: &EntryType, keyword: &str) -> Vec<SearchR
             let mut entries: Vec<SearchResult> = Vec::new();
             let files = list_files(path, true, true);
             for file in files {
-                if !file.name.contains(keyword) || !file.extension.contains(keyword) {
+                if !file.name.to_lowercase().contains(&keyword.to_lowercase()) && !file.extension.to_lowercase().contains(&keyword.to_lowercase()) {
                     continue;
                 }
                 let new_entry = SearchResult {
@@ -83,7 +83,7 @@ pub fn search(path: &Path, entry_type: &EntryType, keyword: &str) -> Vec<SearchR
             let mut entries: Vec<SearchResult> = Vec::new();
             let dirs = list_dirs(path, true, true);
             for dir in dirs {
-                if !dir.name.contains(keyword) {
+                if !dir.name.to_lowercase().contains(&keyword.to_lowercase()) {
                     continue;
                 }
                 let new_entry = SearchResult {

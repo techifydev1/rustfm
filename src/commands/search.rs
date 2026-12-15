@@ -1,8 +1,6 @@
-use std::path::Path;
+use std::{fs, io::Error, path::Path};
 
 use clap::{Args, ValueEnum};
-
-use crate::commands::list::{list_dirs, list_files};
 
 #[derive(Args, Default)]
 pub struct SearchArgs {
@@ -27,74 +25,104 @@ pub struct SearchResult {
     pub extension: String,
     pub hidden: bool,
     pub size: u64,
+    pub is_dir: bool,
 }
 
 pub fn search(path: &Path, entry_type: &EntryType, keyword: &str) -> Vec<SearchResult> {
     match entry_type {
         EntryType::All => {
-            let mut entries: Vec<SearchResult> = Vec::new();
-            let files = list_files(path, true, true);
-            let dirs = list_dirs(path, true, true);
-            for file in files {
-                if !file.name.to_lowercase().contains(&keyword.to_lowercase()) && !file.extension.to_lowercase().contains(&keyword.to_lowercase()) {
-                    continue;
-                }
-                let new_entry = SearchResult {
-                    name: file.name,
-                    extension: file.extension,
-                    hidden: file.hidden,
-                    size: file.size,
-                };
-                entries.push(new_entry);
-            }
+            let response = match search_util(path, keyword) {
+                Ok(res) => res,
 
-            for dir in dirs {
-                if !dir.name.to_lowercase().contains(&keyword.to_lowercase()) {
-                    continue;
+                Err(e) => {
+                    eprintln!(
+                        "Failed to search files or directories: {} : {} : {}",
+                        path.to_string_lossy().to_string(),
+                        keyword,
+                        e
+                    );
+                    return Vec::new();
                 }
-                let new_entry = SearchResult {
-                    name: dir.name,
-                    extension: String::new(),
-                    hidden: dir.hidden,
-                    size: dir.size,
-                };
-                entries.push(new_entry);
-            }
-            return entries;
+            };
+            return response;
         }
         EntryType::File => {
-            let mut entries: Vec<SearchResult> = Vec::new();
-            let files = list_files(path, true, true);
-            for file in files {
-                if !file.name.to_lowercase().contains(&keyword.to_lowercase()) && !file.extension.to_lowercase().contains(&keyword.to_lowercase()) {
-                    continue;
+            let response = match search_util(path, keyword) {
+                Ok(mut res) => {
+                    res.retain(|r| !r.is_dir);
+                    res
                 }
-                let new_entry = SearchResult {
-                    name: file.name,
-                    extension: file.extension,
-                    hidden: file.hidden,
-                    size: file.size,
-                };
-                entries.push(new_entry);
-            }
-            return entries;
+
+                Err(e) => {
+                    eprintln!(
+                        "Failed to search files: {} : {} : {}",
+                        path.to_string_lossy().to_string(),
+                        keyword,
+                        e
+                    );
+                    return Vec::new();
+                }
+            };
+
+            return response;
         }
         EntryType::Dirs => {
-            let mut entries: Vec<SearchResult> = Vec::new();
-            let dirs = list_dirs(path, true, true);
-            for dir in dirs {
-                if !dir.name.to_lowercase().contains(&keyword.to_lowercase()) {
-                    continue;
+            let response = match search_util(path, keyword) {
+                Ok(mut res) => {
+                    res.retain(|r| r.is_dir);
+                    res
                 }
-                let new_entry = SearchResult {
-                    name: dir.name,
-                    extension: String::new(),
-                    hidden: dir.hidden,
-                    size: dir.size,
-                };
-                entries.push(new_entry);
-            }
-            return entries;
+
+                Err(e) => {
+                    eprintln!(
+                        "Failed to search files: {} : {} : {}",
+                        path.to_string_lossy().to_string(),
+                        keyword,
+                        e
+                    );
+                    return Vec::new();
+                }
+            };
+
+            return response;
         }
     }
+}
+
+pub fn search_util(path: &Path, keyword: &str) -> Result<Vec<SearchResult>, Error> {
+    let mut paths = Vec::new();
+    let entries = fs::read_dir(path)?;
+    let keyword = keyword.to_lowercase();
+
+    for entry_result in entries {
+        let entry = entry_result?;
+
+        let extension = entry
+            .path()
+            .extension()
+            .and_then(|os_str| os_str.to_str())
+            .unwrap_or("none")
+            .to_owned();
+
+        let name = entry.file_name().to_string_lossy().to_string();
+        let is_dir = entry.file_type()?.is_dir();
+
+        if name.to_lowercase().contains(&keyword) || extension.to_lowercase().contains(&keyword) {
+            let new_entry = SearchResult {
+                name: entry.path().to_string_lossy().to_string(),
+                extension,
+                hidden: name.starts_with("."),
+                size: entry.metadata()?.len(),
+                is_dir,
+            };
+
+            paths.push(new_entry);
+        }
+
+        if is_dir {
+            paths.extend(search_util(&entry.path(), &keyword)?);
+        }
+    }
+
+    Ok(paths)
 }

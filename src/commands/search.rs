@@ -29,6 +29,10 @@ pub struct SearchResult {
 }
 
 pub fn search(path: &Path, entry_type: &EntryType, keyword: &str) -> Vec<SearchResult> {
+    if keyword.trim().is_empty() {
+        eprintln!("Please enter at least a character to search");
+        return Vec::new();
+    }
     match entry_type {
         EntryType::All => {
             let response = match search_util(path, keyword) {
